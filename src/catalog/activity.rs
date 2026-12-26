@@ -1,0 +1,422 @@
+use crate::model::{Choices, CommandSpec, FieldSpec, Risk, flag};
+
+const ON_OFF: Choices = &[("on", "on"), ("off", "off")];
+
+pub static COMMANDS: &[CommandSpec] = &[
+    CommandSpec {
+        id: "activity.start_activity",
+        tab: "activity",
+        title: "Start an activity",
+        summary: "Launch a specific activity or send an intent such as VIEW a web page.",
+        syntax: "adb shell am start [options] INTENT",
+        template: "am start {flags} {action} {data} {mime} {category} {component} {user} {repeat} {extras}",
+        notes: "Intent extras are raw flags, for example: --es key value --ez flag true --ei count 3. Use -W to wait for the launch to finish. The default opens the Settings app.",
+        fields: &[
+            FieldSpec::pref_val("action", "Action (-a)", "android.intent.action.VIEW", "-a", "android.intent.action.MAIN"),
+            FieldSpec::opt("data", "Data URI (-d)", "https://example.com", "-d"),
+            FieldSpec::opt("mime", "MIME type (-t)", "text/plain", "-t"),
+            FieldSpec::opt("category", "Category (-c)", "android.intent.category.BROWSABLE", "-c"),
+            FieldSpec::pref_val("component", "Component (-n)", "com.example.app/.MainActivity", "-n", "com.android.settings/.Settings"),
+            FieldSpec::opt("user", "User ID (--user)", "0 or current", "--user"),
+            FieldSpec::opt("repeat", "Repeat count (-R)", "e.g. 3", "-R"),
+            FieldSpec::extra("extras", "Intent extras (raw)", "--es key value"),
+        ],
+        flags: &[
+            flag("wait", "Wait for launch to complete (-W)", "-W"),
+            flag("stop", "Force-stop the target app first (-S)", "-S"),
+            flag("debug", "Enable debugging (-D)", "-D"),
+            flag("opengl", "Enable OpenGL trace (--opengl-trace)", "--opengl-trace"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.start_service",
+        tab: "activity",
+        title: "Start a service",
+        summary: "Start a background service with an explicit component or intent.",
+        syntax: "adb shell am startservice [options] INTENT",
+        template: "am startservice {user} {action} {data} {mime} {category} {component} {extras}",
+        notes: "Give at least a component (package/.Service) or an action. Background service limits apply on Android 8+.",
+        fields: &[
+            FieldSpec::opt("user", "User ID (--user)", "0 or current", "--user"),
+            FieldSpec::opt("action", "Action (-a)", "com.example.ACTION_START", "-a"),
+            FieldSpec::opt("data", "Data URI (-d)", "content://...", "-d"),
+            FieldSpec::opt("mime", "MIME type (-t)", "text/plain", "-t"),
+            FieldSpec::opt("category", "Category (-c)", "android.intent.category.DEFAULT", "-c"),
+            FieldSpec::pref_val("component", "Component (-n)", "com.example.app/.MyService", "-n", "com.example.app/.MyService"),
+            FieldSpec::extra("extras", "Intent extras (raw)", "--es key value"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.start_foreground_service",
+        tab: "activity",
+        title: "Start a foreground service",
+        summary: "Start a service that asks Android to keep it running in the foreground.",
+        syntax: "adb shell am start-foreground-service [--user USER_ID] INTENT",
+        template: "am start-foreground-service {user} {action} {component} {extras}",
+        notes: "The app must hold the foreground-service permission and post a notification on modern Android.",
+        fields: &[
+            FieldSpec::opt("user", "User ID (--user)", "0 or current", "--user"),
+            FieldSpec::opt("action", "Action (-a)", "com.example.ACTION_START", "-a"),
+            FieldSpec::pref_val("component", "Component (-n)", "com.example.app/.MyService", "-n", "com.example.app/.MyService"),
+            FieldSpec::extra("extras", "Intent extras (raw)", "--es key value"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.stop_service",
+        tab: "activity",
+        title: "Stop a service",
+        summary: "Ask Android to stop a running service by intent or component.",
+        syntax: "adb shell am stopservice [options] INTENT",
+        template: "am stopservice {user} {action} {component}",
+        fields: &[
+            FieldSpec::opt("user", "User ID (--user)", "0 or current", "--user"),
+            FieldSpec::opt("action", "Action (-a)", "com.example.ACTION_STOP", "-a"),
+            FieldSpec::pref_val("component", "Component (-n)", "com.example.app/.MyService", "-n", "com.example.app/.MyService"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.force_stop",
+        tab: "activity",
+        title: "Force-stop an app",
+        summary: "Stop every process and service of an app, including its scheduled alarms and jobs.",
+        syntax: "adb shell am force-stop [--user USER_ID] PACKAGE",
+        template: "am force-stop {user} {package}",
+        fields: &[
+            FieldSpec::val("package", "Package name", "com.android.settings", "com.android.settings"),
+            FieldSpec::opt("user", "User ID", "0 or current", "--user"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.kill",
+        tab: "activity",
+        title: "Kill an app's background processes",
+        summary: "Kill processes of a package that are safe to kill, without removing alarms or jobs.",
+        syntax: "adb shell am kill [--user USER_ID] PACKAGE",
+        template: "am kill {user} {package}",
+        fields: &[
+            FieldSpec::val("package", "Package name", "com.android.settings", "com.android.settings"),
+            FieldSpec::opt("user", "User ID", "0 or current", "--user"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.kill_all",
+        tab: "activity",
+        title: "Kill all background processes",
+        summary: "Kill all cached and background processes that Android considers safe to remove.",
+        syntax: "adb shell am kill-all",
+        template: "am kill-all",
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.broadcast",
+        tab: "activity",
+        title: "Send a broadcast",
+        summary: "Broadcast an intent to apps and system receivers.",
+        syntax: "adb shell am broadcast [options] INTENT",
+        template: "am broadcast {flags} {user} {action} {data} {mime} {category} {component} {extras}",
+        notes: "Use a component (-n) to target one receiver, or an action (-a) to reach every registered receiver.",
+        fields: &[
+            FieldSpec::opt("user", "User ID (--user)", "all, 0, or current", "--user"),
+            FieldSpec::pref_val("action", "Action (-a)", "com.example.ACTION_PING", "-a", "com.example.ACTION_PING"),
+            FieldSpec::opt("data", "Data URI (-d)", "https://example.com", "-d"),
+            FieldSpec::opt("mime", "MIME type (-t)", "text/plain", "-t"),
+            FieldSpec::opt("category", "Category (-c)", "android.intent.category.DEFAULT", "-c"),
+            FieldSpec::opt("component", "Component (-n)", "com.example.app/.MyReceiver", "-n"),
+            FieldSpec::extra("extras", "Intent extras (raw)", "--es key value"),
+        ],
+        flags: &[
+            flag("async", "Do not wait for receivers (--async)", "--async"),
+            flag("background", "Allow background activity starts (--allow-background-activity-starts)", "--allow-background-activity-starts"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.instrument",
+        tab: "activity",
+        title: "Run instrumentation",
+        summary: "Start an instrumentation test runner, such as AndroidJUnitRunner or a custom harness.",
+        syntax: "adb shell am instrument [options] COMPONENT",
+        template: "am instrument {flags} {user} {component} {extras}",
+        notes: "The component is usually test_package/runner_class. Use -w for test runners that should finish before returning.",
+        fields: &[
+            FieldSpec::text("component", "Test component", "com.example.test/androidx.test.runner.AndroidJUnitRunner", "", true),
+            FieldSpec::opt("user", "User ID (--user)", "0 or current", "--user"),
+            FieldSpec::extra("extras", "Runner arguments (raw)", "-e class com.example.MyTest"),
+        ],
+        flags: &[
+            flag("raw", "Raw results (-r)", "-r"),
+            flag("wait", "Wait for instrumentation to finish (-w)", "-w"),
+            flag("no_anim", "Disable window animations (--no-window-animation)", "--no-window-animation"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.profile_start",
+        tab: "activity",
+        title: "Start method profiling",
+        summary: "Start profiling an app process and write sample data to a file on the device.",
+        syntax: "adb shell am profile start [--user USER_ID] PROCESS FILE",
+        template: "am profile start {user} {process} {file}",
+        notes: "Pull the trace afterward to open it in a profiler. Use a process name or PID.",
+        fields: &[
+            FieldSpec::val("process", "Process or PID", "com.android.settings", "com.android.settings"),
+            FieldSpec::val("file", "Trace file on device", "/sdcard/Download/profile.trace", "/sdcard/Download/profile.trace"),
+            FieldSpec::opt("user", "User ID (--user)", "0 or current", "--user"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.profile_stop",
+        tab: "activity",
+        title: "Stop method profiling",
+        summary: "Stop profiling a process and close the trace file.",
+        syntax: "adb shell am profile stop [--user USER_ID] PROCESS",
+        template: "am profile stop {user} {process}",
+        fields: &[
+            FieldSpec::val("process", "Process or PID", "com.android.settings", "com.android.settings"),
+            FieldSpec::opt("user", "User ID", "0 or current", "--user"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.dumpheap",
+        tab: "activity",
+        title: "Dump an app's heap",
+        summary: "Write a heap dump of a process for memory analysis.",
+        syntax: "adb shell am dumpheap [options] PROCESS FILE",
+        template: "am dumpheap {flags} {user} {process} {file}",
+        notes: "Pull the file afterward. Add -n for the native heap; -b dumps bitmaps on Android 15+.",
+        fields: &[
+            FieldSpec::val("process", "Process or PID", "com.android.settings", "com.android.settings"),
+            FieldSpec::val("file", "Heap file on device", "/sdcard/Download/heap.hprof", "/sdcard/Download/heap.hprof"),
+            FieldSpec::opt("user", "User ID (--user)", "0 or current", "--user"),
+        ],
+        flags: &[
+            flag("native", "Dump native heap (-n)", "-n"),
+            flag("gc", "Force GC before dumping (-g)", "-g"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.dumpbitmaps",
+        tab: "activity",
+        title: "Dump bitmap info",
+        summary: "Dump bitmap information for one or all processes on Android 16+ (API 36).",
+        syntax: "adb shell am dumpbitmaps [--dump] [-p PROCESS]",
+        template: "am dumpbitmaps {flags} {process}",
+        notes: "This command needs Android 16 (API 36) or newer. With --dump, a zip of PNG bitmaps is created on the device.",
+        fields: &[FieldSpec::opt("process", "Process (-p)", "com.example.app (empty = all)", "-p")],
+        flags: &[flag("dump", "Dump bitmap contents as PNG (--dump)", "--dump")],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.set_debug_app",
+        tab: "activity",
+        title: "Set debug app",
+        summary: "Mark an app as the debug app so it waits for a debugger or keeps debugging settings.",
+        syntax: "adb shell am set-debug-app [-w] [--persistent] PACKAGE",
+        template: "am set-debug-app {flags} {package}",
+        fields: &[FieldSpec::val("package", "Package name", "com.android.settings", "com.android.settings")],
+        flags: &[
+            flag("wait", "Wait for debugger on start (-w)", "-w"),
+            flag("persistent", "Keep this setting (--persistent)", "--persistent"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.clear_debug_app",
+        tab: "activity",
+        title: "Clear debug app",
+        summary: "Clear the app selected with set-debug-app.",
+        syntax: "adb shell am clear-debug-app",
+        template: "am clear-debug-app",
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.monitor",
+        tab: "activity",
+        title: "Monitor crashes and ANRs",
+        summary: "Watch for app crashes and ANRs in real time, with options to continue or kill.",
+        syntax: "adb shell am monitor [options]",
+        template: "am monitor {flags} {gdb} {target}",
+        notes: "Long-running. -c continues automatically and -k kills automatically; do not select both.",
+        fields: &[
+            FieldSpec::opt("gdb", "GDB port (--gdb)", "e.g. 5039", "--gdb"),
+            FieldSpec::opt("target", "Only this process/package (-p)", "com.example.app", "-p"),
+        ],
+        flags: &[
+            flag("simple", "Summary line per event (-s)", "-s"),
+            flag("continue", "Always continue (-c)", "-c"),
+            flag("kill", "Always kill (-k)", "-k"),
+        ],
+        risk: Risk::Caution,
+        long_running: true,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.screen_compat",
+        tab: "activity",
+        title: "Set screen compatibility mode",
+        summary: "Turn screen compatibility mode on or off for an app.",
+        syntax: "adb shell am screen-compat {on|off} PACKAGE",
+        template: "am screen-compat {mode} {package}",
+        fields: &[
+            FieldSpec::sel("mode", "Mode", "on", ON_OFF),
+            FieldSpec::val("package", "Package name", "com.android.settings", "com.android.settings"),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.display_size",
+        tab: "activity",
+        title: "Override display size (am)",
+        summary: "Temporarily override the display size for testing. Deprecated in favor of wm size.",
+        syntax: "adb shell am display-size [reset | WxH]",
+        template: "am display-size {size}",
+        notes: "Use `reset` to restore the real display size. Prefer Display & Media → Set screen size on newer Android.",
+        fields: &[FieldSpec::val("size", "Display size", "reset or 1280x800", "reset").hint("reset, or width x height in pixels")],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.display_density",
+        tab: "activity",
+        title: "Override display density (am)",
+        summary: "Temporarily override display density in dpi for testing. Deprecated in favor of wm density.",
+        syntax: "adb shell am display-density [reset | DPI]",
+        template: "am display-density {dpi}",
+        notes: "Use `reset` to restore the real density. Prefer Display & Media → Set screen density on newer Android.",
+        fields: &[FieldSpec::val("dpi", "Density in dpi", "reset or 480", "reset").hint("reset, or a number such as 320 or 480")],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.to_uri",
+        tab: "activity",
+        title: "Intent to URI",
+        summary: "Print an intent specification as a URI string.",
+        syntax: "adb shell am to-uri INTENT",
+        template: "am to-uri {intent}",
+        fields: &[FieldSpec::raw("intent", "Intent", "-a android.intent.action.VIEW -d https://example.com", "-a android.intent.action.VIEW -d https://example.com", true)],
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.to_intent_uri",
+        tab: "activity",
+        title: "Intent to intent: URI",
+        summary: "Print an intent specification as an intent: URI (with extras where possible).",
+        syntax: "adb shell am to-intent-uri INTENT",
+        template: "am to-intent-uri {intent}",
+        fields: &[FieldSpec::raw("intent", "Intent", "-a android.intent.action.VIEW -d https://example.com", "-a android.intent.action.VIEW -d https://example.com", true)],
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.memory_limiter_status",
+        tab: "activity",
+        title: "Memory limiter status",
+        summary: "Show the current status of Android 17+ app memory limits for visible and cached processes.",
+        syntax: "adb shell am memory-limiter status",
+        template: "am memory-limiter status",
+        notes: "Has no effect on Android 16 and lower.",
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.memory_limiter_ignore",
+        tab: "activity",
+        title: "Memory limiter: ignore apps",
+        summary: "Tell the Android 17+ memory limiter to ignore one UID, every app (all), or no app (none).",
+        syntax: "adb shell am memory-limiter ignore UID|all|none",
+        template: "am memory-limiter ignore {target}",
+        notes: "Passing none clears earlier ignore requests.",
+        fields: &[FieldSpec::val("target", "UID or mode", "none, all, or a UID", "none")],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.memory_limiter_manual",
+        tab: "activity",
+        title: "Memory limiter: manual limit",
+        summary: "Apply, remove, or reset a manual memory limit (MB) for one process on Android 17+.",
+        syntax: "adb shell am memory-limiter manual PID LIMIT|max|none",
+        template: "am memory-limiter manual {pid} {limit}",
+        notes: "LIMIT is an integer in MB. max removes all limits for that PID; none restores the system default.",
+        fields: &[
+            FieldSpec::text("pid", "Process ID", "1234", "", true),
+            FieldSpec::sel(
+                "limit",
+                "Limit",
+                "none",
+                &[
+                    ("none", "none — restore default"),
+                    ("max", "max — remove limits"),
+                    ("30", "30 MB"),
+                    ("64", "64 MB"),
+                    ("128", "128 MB"),
+                ],
+            ),
+        ],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.monkey",
+        tab: "activity",
+        title: "Run Monkey stress test",
+        summary: "Send pseudo-random taps, swipes, and system events to one app.",
+        syntax: "adb shell monkey [options] -p PACKAGE COUNT",
+        template: "monkey {flags} -p {package} {throttle} {seed} {events}",
+        notes: "Start with a small event count. Monkey changes app state and can trigger crashes, which is the point of the test.",
+        fields: &[
+            FieldSpec::val("package", "Package name", "com.android.settings", "com.android.settings"),
+            FieldSpec::val("events", "Event count", "100", "100"),
+            FieldSpec::opt("throttle", "Throttle in ms (--throttle)", "300", "--throttle"),
+            FieldSpec::opt("seed", "Random seed (-s)", "42", "-s"),
+        ],
+        flags: &[flag("verbose", "Verbose output (-v)", "-v")],
+        risk: Risk::Caution,
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.uiautomator_dump",
+        tab: "activity",
+        title: "Dump UI hierarchy",
+        summary: "Save an XML snapshot of the current screen's view hierarchy to the device.",
+        syntax: "adb shell uiautomator dump [--compressed] [FILE]",
+        template: "uiautomator dump {flags} {file}",
+        notes: "Use Files & Sync → Pull afterward to copy the XML to this computer.",
+        fields: &[FieldSpec::text("file", "Device XML path", "/sdcard/window_dump.xml", "/sdcard/window_dump.xml", false)],
+        flags: &[flag("compressed", "Compressed XML (--compressed)", "--compressed")],
+        ..CommandSpec::SHELL
+    },
+    CommandSpec {
+        id: "activity.current_user",
+        tab: "activity",
+        title: "Get current foreground user",
+        summary: "Print the numeric ID of the user currently in the foreground.",
+        syntax: "adb shell am get-current-user",
+        template: "am get-current-user",
+        ..CommandSpec::SHELL
+    },
+];

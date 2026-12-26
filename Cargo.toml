@@ -1,0 +1,18 @@
+[package]
+name = "adbp"
+version = "0.1.0"
+edition = "2024"
+description = "ADBP — a tabbed, button-first desktop GUI for every Android Debug Bridge command"
+license = "MIT"
+
+[dependencies]
+eframe = { version = "0.38.0", default-features = false, features = ["clipboard", "default_fonts", "glow", "wayland", "x11"] }
+rfd = "0.18.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+dirs = "7.0"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
